@@ -240,6 +240,8 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip
+        run: choco install unzip -y
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
