@@ -237,15 +237,20 @@ jobs:
           import os
           import pathlib
           import re
+          import sys
+
+          srv = os.environ.get("RENDEZVOUS_SERVER", "").strip()
+          key = os.environ.get("RS_PUB_KEY", "").strip()
+          if not srv or not key:
+              print(f"ERROR: RENDEZVOUS_SERVER (len={len(srv)}) or RS_PUB_KEY (len={len(key)}) is empty", file=sys.stderr)
+              sys.exit(1)
 
           p = pathlib.Path("libs/hbb_common/src/config.rs")
+          if not p.is_file():
+              print(f"ERROR: {p} not found", file=sys.stderr)
+              sys.exit(1)
+
           text = p.read_text(encoding="utf-8")
-
-          srv = os.environ["RENDEZVOUS_SERVER"].strip()
-          key = os.environ["RS_PUB_KEY"].strip()
-          if not srv or not key:
-              raise RuntimeError("RENDEZVOUS_SERVER or RS_PUB_KEY is empty")
-
           new_srv = f"pub const RENDEZVOUS_SERVERS: &[&str] = &[{json.dumps(srv)}];"
           new_key = f"pub const RS_PUB_KEY: &str = {json.dumps(key)};"
 
@@ -264,12 +269,19 @@ jobs:
               flags=re.MULTILINE,
           )
           if n1 != 1 or n2 != 1:
-              raise RuntimeError(f"Regex match failed: RENDEZVOUS_SERVERS={n1}, RS_PUB_KEY={n2}")
+              print(f"ERROR: Regex match failed (RENDEZVOUS_SERVERS={n1}, RS_PUB_KEY={n2})", file=sys.stderr)
+              sys.exit(1)
 
           p.write_text(text, encoding="utf-8")
-          for line in p.read_text(encoding="utf-8").splitlines():
+          written = p.read_text(encoding="utf-8")
+          if new_srv not in written or new_key not in written:
+              print("ERROR: Verification after writing config.rs failed", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Patched config.rs (RENDEZVOUS_SERVER len={len(srv)}, RS_PUB_KEY len={len(key)}):")
+          for line in written.splitlines():
               if line.startswith("pub const RENDEZVOUS_SERVERS:") or line.startswith("pub const RS_PUB_KEY:"):
-                  print(line)
+                  print(f"{line} (len={len(line)})")
           EOF
 
       - name: Restore bridge files
@@ -471,6 +483,40 @@ jobs:
           } catch {
               Write-Host "Ingore the printer driver error."
           }
+
+      - name: Verify custom server in librustdesk.dll
+        env:
+          RENDEZVOUS_SERVER: ${{ secrets.RENDEZVOUS_SERVER }}
+        shell: bash
+        run: |
+          python3 - <<'EOF'
+          import os
+          import pathlib
+          import sys
+
+          srv = os.environ.get("RENDEZVOUS_SERVER", "").strip()
+          if not srv:
+              print("ERROR: RENDEZVOUS_SERVER is empty", file=sys.stderr)
+              sys.exit(1)
+
+          needle = srv.encode("utf-8")
+          candidates = []
+          for root in ("rustdesk", "target"):
+              rp = pathlib.Path(root)
+              if rp.exists():
+                  candidates.extend(sorted(rp.rglob("librustdesk.dll")))
+
+          if not candidates:
+              print("ERROR: No librustdesk.dll found in build directories (./rustdesk, ./target)", file=sys.stderr)
+              sys.exit(1)
+
+          for dll in candidates:
+              data = dll.read_bytes()
+              if needle not in data:
+                  print(f"ERROR: Target server (len={len(needle)} bytes) NOT found in {dll}", file=sys.stderr)
+                  sys.exit(1)
+              print(f"Verified server (len={len(needle)} bytes) in {dll} (size={len(data)} bytes)")
+          EOF
 
       - name: Run the Rust tests
         # x86_64 only: the tests are the same code on arm64, and that runner is the slow one.
@@ -1660,15 +1706,20 @@ jobs:
           import os
           import pathlib
           import re
+          import sys
+
+          srv = os.environ.get("RENDEZVOUS_SERVER", "").strip()
+          key = os.environ.get("RS_PUB_KEY", "").strip()
+          if not srv or not key:
+              print(f"ERROR: RENDEZVOUS_SERVER (len={len(srv)}) or RS_PUB_KEY (len={len(key)}) is empty", file=sys.stderr)
+              sys.exit(1)
 
           p = pathlib.Path("libs/hbb_common/src/config.rs")
+          if not p.is_file():
+              print(f"ERROR: {p} not found", file=sys.stderr)
+              sys.exit(1)
+
           text = p.read_text(encoding="utf-8")
-
-          srv = os.environ["RENDEZVOUS_SERVER"].strip()
-          key = os.environ["RS_PUB_KEY"].strip()
-          if not srv or not key:
-              raise RuntimeError("RENDEZVOUS_SERVER or RS_PUB_KEY is empty")
-
           new_srv = f"pub const RENDEZVOUS_SERVERS: &[&str] = &[{json.dumps(srv)}];"
           new_key = f"pub const RS_PUB_KEY: &str = {json.dumps(key)};"
 
@@ -1687,12 +1738,19 @@ jobs:
               flags=re.MULTILINE,
           )
           if n1 != 1 or n2 != 1:
-              raise RuntimeError(f"Regex match failed: RENDEZVOUS_SERVERS={n1}, RS_PUB_KEY={n2}")
+              print(f"ERROR: Regex match failed (RENDEZVOUS_SERVERS={n1}, RS_PUB_KEY={n2})", file=sys.stderr)
+              sys.exit(1)
 
           p.write_text(text, encoding="utf-8")
-          for line in p.read_text(encoding="utf-8").splitlines():
+          written = p.read_text(encoding="utf-8")
+          if new_srv not in written or new_key not in written:
+              print("ERROR: Verification after writing config.rs failed", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Patched config.rs (RENDEZVOUS_SERVER len={len(srv)}, RS_PUB_KEY len={len(key)}):")
+          for line in written.splitlines():
               if line.startswith("pub const RENDEZVOUS_SERVERS:") or line.startswith("pub const RS_PUB_KEY:"):
-                  print(line)
+                  print(f"{line} (len={len(line)})")
           EOF
 
       - name: Check JNI natives are in ffi.FFI
