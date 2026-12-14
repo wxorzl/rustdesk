@@ -282,6 +282,30 @@ jobs:
           for line in written.splitlines():
               if line.startswith("pub const RENDEZVOUS_SERVERS:") or line.startswith("pub const RS_PUB_KEY:"):
                   print(f"{line} (len={len(line)})")
+
+          cp = pathlib.Path("src/common.rs")
+          if not cp.is_file():
+              print(f"ERROR: {cp} not found", file=sys.stderr)
+              sys.exit(1)
+
+          ctext = cp.read_text(encoding="utf-8")
+          new_fn = "pub fn using_public_server() -> bool {\n    false\n}"
+          ctext, n3 = re.subn(
+              r"pub fn using_public_server\(\)\s*->\s*bool\s*\{[^}]*\}",
+              lambda _: new_fn,
+              ctext,
+              count=1,
+              flags=re.DOTALL,
+          )
+          if n3 != 1:
+              print(f"ERROR: Regex match failed for using_public_server (count={n3})", file=sys.stderr)
+              sys.exit(1)
+
+          cp.write_text(ctext, encoding="utf-8")
+          if new_fn not in cp.read_text(encoding="utf-8"):
+              print("ERROR: Verification after writing src/common.rs failed", file=sys.stderr)
+              sys.exit(1)
+          print("Patched src/common.rs: using_public_server() -> false")
           EOF
 
       - name: Restore bridge files
@@ -1751,6 +1775,30 @@ jobs:
           for line in written.splitlines():
               if line.startswith("pub const RENDEZVOUS_SERVERS:") or line.startswith("pub const RS_PUB_KEY:"):
                   print(f"{line} (len={len(line)})")
+
+          cp = pathlib.Path("src/common.rs")
+          if not cp.is_file():
+              print(f"ERROR: {cp} not found", file=sys.stderr)
+              sys.exit(1)
+
+          ctext = cp.read_text(encoding="utf-8")
+          new_fn = "pub fn using_public_server() -> bool {\n    false\n}"
+          ctext, n3 = re.subn(
+              r"pub fn using_public_server\(\)\s*->\s*bool\s*\{[^}]*\}",
+              lambda _: new_fn,
+              ctext,
+              count=1,
+              flags=re.DOTALL,
+          )
+          if n3 != 1:
+              print(f"ERROR: Regex match failed for using_public_server (count={n3})", file=sys.stderr)
+              sys.exit(1)
+
+          cp.write_text(ctext, encoding="utf-8")
+          if new_fn not in cp.read_text(encoding="utf-8"):
+              print("ERROR: Verification after writing src/common.rs failed", file=sys.stderr)
+              sys.exit(1)
+          print("Patched src/common.rs: using_public_server() -> false")
           EOF
 
       - name: Check JNI natives are in ffi.FFI
