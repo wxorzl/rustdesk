@@ -2034,6 +2034,50 @@ jobs:
           name: librustdesk.so.${{ matrix.job.target }}
           path: ./target/${{ matrix.job.target }}/release/liblibrustdesk.so
 
+      - name: Configure Gradle Maven Central Mirror
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def googleMavenCentral = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          def rewriteRepo = { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                  def url = repo.url?.toString()
+                  if (url != null && (
+                      url.startsWith('https://repo.maven.apache.org/maven2') ||
+                      url.startsWith('http://repo.maven.apache.org/maven2') ||
+                      url.startsWith('https://repo1.maven.org/maven2') ||
+                      url.startsWith('http://repo1.maven.org/maven2')
+                  )) {
+                      println "[mirror.gradle] Redirecting ${url} -> ${googleMavenCentral}"
+                      repo.setUrl(googleMavenCentral)
+                  }
+              }
+          }
+
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.all(rewriteRepo)
+          }
+
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories.all(rewriteRepo)
+              if (settings.metaClass.respondsTo(settings, 'getDependencyResolutionManagement')) {
+                  settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
+              }
+          }
+
+          allprojects {
+              buildscript {
+                  repositories.all(rewriteRepo)
+              }
+              repositories.all(rewriteRepo)
+          }
+          EOF
+          ls -la ~/.gradle/init.d/mirror.gradle
+
       - name: Build rustdesk
         shell: bash
         env:
@@ -2249,6 +2293,50 @@ jobs:
         with:
           name: librustdesk.so.i686-linux-android
           path: ./flutter/android/app/src/main/jniLibs/x86
+
+      - name: Configure Gradle Maven Central Mirror
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def googleMavenCentral = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          def rewriteRepo = { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                  def url = repo.url?.toString()
+                  if (url != null && (
+                      url.startsWith('https://repo.maven.apache.org/maven2') ||
+                      url.startsWith('http://repo.maven.apache.org/maven2') ||
+                      url.startsWith('https://repo1.maven.org/maven2') ||
+                      url.startsWith('http://repo1.maven.org/maven2')
+                  )) {
+                      println "[mirror.gradle] Redirecting ${url} -> ${googleMavenCentral}"
+                      repo.setUrl(googleMavenCentral)
+                  }
+              }
+          }
+
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.all(rewriteRepo)
+          }
+
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories.all(rewriteRepo)
+              if (settings.metaClass.respondsTo(settings, 'getDependencyResolutionManagement')) {
+                  settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
+              }
+          }
+
+          allprojects {
+              buildscript {
+                  repositories.all(rewriteRepo)
+              }
+              repositories.all(rewriteRepo)
+          }
+          EOF
+          ls -la ~/.gradle/init.d/mirror.gradle
 
       - name: Build rustdesk
         shell: bash
